@@ -169,7 +169,6 @@ class PluginSettings(BaseModel):
     )
     priority_order: list[str] = Field(
         default_factory=lambda: [
-            "anitube",
             "animesdigital",
             "goyabu",
             "animesonlinecc",
