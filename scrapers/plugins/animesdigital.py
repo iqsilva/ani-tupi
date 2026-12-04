@@ -16,6 +16,7 @@ from typing import TypedDict
 from scrapling.parser import Selector
 from thefuzz import fuzz
 
+from scrapers.core.blogger_resolver import resolve_blogger_streams
 from scrapers.plugins.utils import (
     FetchError,
     extract_anivideo_hls,
@@ -30,7 +31,9 @@ from services.repository import rep
 logger = get_logger(__name__)
 
 REQUEST_TIMEOUT = 30
-API_URL = "https://animesdigital.org/func/listanime"
+BASE_URL = "https://animesdigital.org"
+API_URL = f"{BASE_URL}/func/listanime"
+HOMEPAGE_URL = f"{BASE_URL}/index"
 API_TOKEN = "c1deb78cd4"
 
 USER_AGENT = "Mozilla/5.0 (X11; Linux x86_64; rv:146.0) Gecko/20100101 Firefox/146.0"
@@ -39,7 +42,7 @@ BROWSER_HEADERS = {
     "User-Agent": USER_AGENT,
     "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
     "Accept-Language": "pt-BR,pt;q=0.9,en;q=0.8",
-    "Referer": "https://animesdigital.org",
+    "Referer": BASE_URL,
 }
 
 API_HEADERS = {
@@ -49,13 +52,17 @@ API_HEADERS = {
     "Accept-Encoding": "gzip, deflate, br, zstd",
     "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8",
     "X-Requested-With": "XMLHttpRequest",
-    "Origin": "https://animesdigital.org",
+    "Origin": BASE_URL,
     "Connection": "keep-alive",
-    "Referer": "https://animesdigital.org/animes-legendados-online",
+    "Referer": f"{BASE_URL}/animes-legendados-online001",
     "Sec-Fetch-Dest": "empty",
     "Sec-Fetch-Mode": "cors",
     "Sec-Fetch-Site": "same-origin",
 }
+
+# Player iframe: animesdigital.org/<base64 blogspot post URL>/<episode index>/bg.mp4
+_BG_PLAYER_RE = re.compile(r"animesdigital\.org/([A-Za-z0-9+/]+={0,2})/(\d+)/bg\.mp4")
+_BLOGGER_TOKEN_RE = re.compile(r"blogger\.com/video\.g\?token=([A-Za-z0-9_-]+)")
 
 
 def _ensure_odr_param(url: str) -> str:
@@ -161,7 +168,7 @@ class AnimesDigital:
             if link:
                 href = link.attrib.get("href")
                 if href and not href.startswith("http"):
-                    href = f"https://animesdigital.org{href}"
+                    href = f"{BASE_URL}{href}"
                 return href
         except Exception as e:
             logger.debug(f"Failed to extract series URL from {episode_url}: {e}")
@@ -242,7 +249,7 @@ class AnimesDigital:
         complete_slug = self._normalize_title_for_slug(query)
         for audio_type in ["legendado", "dublado"]:
             slug = complete_slug if audio_type == "legendado" else f"{complete_slug}-dublado"
-            url = _ensure_odr_param(f"https://animesdigital.org/anime/a/{slug}")
+            url = _ensure_odr_param(f"{BASE_URL}/anime/a/{slug}")
             try:
                 tree = DynamicFetcher.fetch(url, headless=True, useragent=USER_AGENT)
                 if tree.css("div.item_ep"):
@@ -419,22 +426,8 @@ class AnimesDigital:
             if hls_url := extract_anivideo_hls(html_content):
                 store_player_source(container, event, hls_url)
 
-            mp4_decoded = None
-            mp4_encoded = None
-            for mp4_url in re.findall(r'https://[^"<>\s]+\.mp4(?:[^\s"<>]*)?', html_content):
-                if "animesdigital.org/" in mp4_url and "aHR0cHM6Ly9" in mp4_url:
-                    mp4_encoded = mp4_url
-                    match = re.search(r"animesdigital\.org/([A-Za-z0-9+/]+={0,2})/", mp4_url)
-                    if match:
-                        try:
-                            mp4_decoded = base64.b64decode(match.group(1)).decode("utf-8")
-                        except Exception:
-                            pass
-                    break
-
-            for candidate in (mp4_decoded, mp4_encoded):
-                if candidate:
-                    store_player_source(container, event, candidate)
+            for stream_url in self._resolve_bg_players(html_content):
+                store_player_source(container, event, stream_url)
 
             if container:
                 return
@@ -445,9 +438,41 @@ class AnimesDigital:
         except Exception as e:
             raise Exception(f"Could not extract video from AnimesDigital: {e}") from e
 
+    def _resolve_bg_players(self, html_content: str) -> list[str]:
+        """Resolve ``<base64>/<index>/bg.mp4`` players to googlevideo stream URLs.
+
+        The base64 segment decodes to a Blogspot post that embeds one Blogger
+        video per episode; ``index`` selects which embed belongs to this episode.
+        """
+        streams: list[str] = []
+        for encoded, index in _BG_PLAYER_RE.findall(html_content):
+            try:
+                target = base64.b64decode(encoded).decode("utf-8")
+            except Exception:
+                continue
+            if not target.startswith("http"):
+                continue
+            if not target.endswith(".html"):
+                streams.append(target)
+                continue
+            try:
+                post_html = fetch(target, timeout=REQUEST_TIMEOUT).html_content
+                tokens = _BLOGGER_TOKEN_RE.findall(post_html)
+                if int(index) < len(tokens):
+                    streams.extend(resolve_blogger_streams(tokens[int(index)]))
+                else:
+                    logger.debug(f"Blogspot post {target} has no embed #{index}")
+            except Exception as e:
+                logger.debug(f"Failed to resolve AnimesDigital player via {target}: {e}")
+        return streams
+
     def _extract_iframe_src(self, html_content: str, container: list, event) -> None:
         try:
-            iframe_matches = re.findall(r'<iframe[^>]+src=["\']([^"\']+)["\']', html_content)
+            iframe_matches = [
+                src
+                for src in re.findall(r'<iframe[^>]+src=["\']([^"\']+)["\']', html_content)
+                if not _BG_PLAYER_RE.search(src)
+            ]
             for src in iframe_matches:
                 if "api.anivideo" in src:
                     if store_player_source(container, event, src):
@@ -459,7 +484,7 @@ class AnimesDigital:
 
     def _fetch_homepage_episodes(self) -> list[dict]:
         soup = fetch(
-            "https://animesdigital.org/home",
+            HOMEPAGE_URL,
             headers={"User-Agent": USER_AGENT},
             timeout=10,
         )
@@ -471,7 +496,7 @@ class AnimesDigital:
             try:
                 url = link.attrib.get("href", "")
                 if not url.startswith("http"):
-                    url = f"https://animesdigital.org{url}"
+                    url = f"{BASE_URL}{url}"
                 if url in seen_urls:
                     continue
                 seen_urls.add(url)

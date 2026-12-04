@@ -97,7 +97,7 @@ Routes ask services questions. Services ask plugins for data. Plugins never ask 
 
 - `loader.py` — auto-discovers plugins
 - `core/` — shared infra: `http.py` (Scrapling fetch shim: `fetch`/`post`/`fetch_json` + `FetchError`), `blogger_resolver.py`. Dynamic sources (anroll, animesdigital slug fallback) use Scrapling's `StealthyFetcher`/`DynamicFetcher` — run `just scrapling-install` once to download browsers
-- `plugins/` — 9 sources: animefire, animesdigital, animesonlinecc, animesonlinecloud, anitube, anroll, dattebayo, goyabu, sushianimes (+ shared `utils.py`)
+- `plugins/` — 3 sources: animesdigital, animesonlinecc, goyabu (+ shared `utils.py`)
 
 ### Pattern: Centralized Configuration
 

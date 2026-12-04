@@ -62,15 +62,6 @@ class TestPlaybackCoordinator:
 
         assert coordinator.sources == sources
 
-    def test_detect_source_from_url_anitube(self):
-        """Detect anitube source from URL."""
-        coordinator = PlaybackCoordinator({})
-        url = "https://www.anitube.news/video/anime/123"
-
-        source = coordinator._detect_source_from_url(url)
-
-        assert source == "anitube"
-
     def test_detect_source_from_url_animesdigital(self):
         """Detect animesdigital source from URL."""
         coordinator = PlaybackCoordinator({})

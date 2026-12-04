@@ -64,7 +64,6 @@ class PlaybackCoordinator:
         domain_mappings = {
             "animesdigital": "animesdigital",
             "animesonline": "animesonlinecc",
-            "anitube": "anitube",
             "goyabu": "goyabu",
         }
 

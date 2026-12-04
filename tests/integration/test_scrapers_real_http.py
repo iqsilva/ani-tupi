@@ -20,7 +20,6 @@ import pytest
 from models.models import AnimeMetadata
 from scrapers.core.http import FetchError, fetch
 from scrapers.plugins.animesonlinecc import AnimesOnlineCC
-from scrapers.plugins.anitube import AniTube
 from scrapers.plugins.animesdigital import AnimesDigital
 from scrapers.plugins.goyabu import Goyabu
 
@@ -155,7 +154,6 @@ def _assert_mpv_plays(video_url: str, referrer: str | None = None) -> None:
 
 _SCRAPER_MODULE = {
     "AnimesOnlineCC": "animesonlinecc",
-    "AniTube": "anitube",
     "Goyabu": "goyabu",
     "AnimesDigital": "animesdigital",
 }
@@ -211,31 +209,6 @@ class TestAnimesOnlineCCRealHTTP:
         container = _run_player_src(self.scraper, urls[0])
         assert container, f"empty container for {urls[0]}"
         assert container[0].startswith("http")
-
-
-# ---------------------------------------------------------------------------
-# AniTube
-# ---------------------------------------------------------------------------
-
-
-class TestAniTubeRealHTTP:
-    def setup_method(self):
-        self.scraper = AniTube()
-
-    def test_search_anime_returns_results(self):
-        results = _search_anime_or_skip(self.scraper, QUERY)
-        for r in results:
-            assert r.title
-            assert r.url.startswith("http")
-
-    def test_search_episodes_returns_urls(self):
-        results = _search_anime_or_skip(self.scraper, QUERY)
-        anime = _pick_anime_for_episode_tests(results, QUERY)
-        _require_episode_urls(
-            _capture_episodes(self.scraper, anime.url, anime.title),
-            anime.url,
-            self.scraper.name,
-        )
 
 
 # ---------------------------------------------------------------------------

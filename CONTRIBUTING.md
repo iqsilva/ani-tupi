@@ -17,7 +17,7 @@ plugins), configuração via Pydantic e workflow de release, veja
 Nem toda fonte é igual. Ao buscar um anime, cada scraper devolve o mesmo
 episódio, mas com qualidades muito diferentes de entrega:
 
-| Dimensão            | Fonte boa (ex.: `anitube`, `animesdigital`) | Fonte ruim (ex.: `animefire`, `animesonlinecc`) |
+| Dimensão            | Fonte boa (ex.: `animesdigital`)            | Fonte ruim (ex.: `animefire`, `animesonlinecc`) |
 | ------------------- | ------------------------------------------- | ----------------------------------------------- |
 | Velocidade do link  | Link direto, resolve rápido                 | Cadeia de resolução lenta (blogger → googlevideo) |
 | Qualidade do vídeo  | HD                                          | Frequentemente SD                               |
@@ -47,7 +47,7 @@ Três mecanismos implementam essa filosofia. **Não quebre nenhum deles.**
 
 ```python
 priority_order = [
-    "dattebayo", "sushianimes", "anitube", "animesdigital",
+    "dattebayo", "sushianimes", "animesdigital",
     "animefire", "goyabu", "animesonlinecc",
 ]
 ```
@@ -78,10 +78,10 @@ qualidade). A deduplicação por `normalize_title_for_dedup()`
 só, exibindo a lista de fontes:
 
 ```
-"Anime A Dublado [anitube, animesdigital, animefire]"
+"Anime A Dublado [animesdigital, animefire]"
 ```
 
-Assim dá para preferir uma entrada que tem `anitube`/`animesdigital` em vez de
+Assim dá para preferir uma entrada que tem `animesdigital` em vez de
 uma que só tem `animefire`/`animesonlinecc`.
 
 ### Regra para qualquer PR

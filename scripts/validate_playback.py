@@ -5,7 +5,6 @@ import subprocess
 import sys
 
 
-from scrapers.plugins.anitube import AniTube
 from scrapers.plugins.animesdigital import AnimesDigital
 
 UA = "Mozilla/5.0 (X11; Linux x86_64; rv:126.0) Gecko/20100101 Firefox/126.0"
@@ -54,12 +53,6 @@ def extract_and_test(scraper, url: str, referrer: str) -> bool:
 def main():
     tests = [
         (
-            "AniTube",
-            AniTube(),
-            "https://www.anitube.zip/video/1061265/",
-            "https://www.anitube.zip/video/1061265/",
-        ),
-        (
             "AnimesDigital",
             AnimesDigital(),
             "https://animesdigital.org/video/a/136878/",
@@ -67,7 +60,7 @@ def main():
         ),
     ]
     if len(sys.argv) > 1:
-        tests = [("CLI", AniTube(), sys.argv[1], sys.argv[1])]
+        tests = [("CLI", AnimesDigital(), sys.argv[1], sys.argv[1])]
 
     all_ok = True
     for name, scraper, url, ref in tests:
